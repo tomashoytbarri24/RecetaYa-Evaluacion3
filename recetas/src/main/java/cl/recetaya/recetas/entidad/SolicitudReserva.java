@@ -28,7 +28,7 @@ public class SolicitudReserva {
     @Column(name = "correlacion_id", nullable = false, unique = true)
     private UUID correlacionId;
 
-    @Column(name = "cuerpo_json", nullable = false, columnDefinition = "CLOB")
+    @Column(name = "cuerpo_json", nullable = false, columnDefinition = "TEXT")
     private String cuerpoJson;
 
     @Enumerated(EnumType.STRING)

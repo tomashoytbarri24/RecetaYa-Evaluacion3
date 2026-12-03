@@ -1,0 +1,2 @@
+ALTER TABLE solicitud_consumo
+ALTER COLUMN contenido SET DATA TYPE VARCHAR;

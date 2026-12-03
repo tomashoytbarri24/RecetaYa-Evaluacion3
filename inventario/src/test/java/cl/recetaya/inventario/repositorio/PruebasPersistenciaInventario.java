@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ActiveProfiles("prueba")
 @Transactional
 class PruebasPersistenciaInventario {
+
     @Autowired private Flyway flyway;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RepositorioMedicamento medicamentos;
@@ -33,7 +34,7 @@ class PruebasPersistenciaInventario {
     @Test
     void migracionInicialExisteYHibernatePuedeUsarLasEntidades() {
         assertNotNull(flyway.info().current());
-        assertEquals("3", flyway.info().current().getVersion().toString());
+        assertEquals("4", flyway.info().current().getVersion().toString());
         assertTrue(medicamentos.findAll().isEmpty());
     }
 
@@ -54,15 +55,21 @@ class PruebasPersistenciaInventario {
     void baseRechazaCodigosDuplicadosYExistenciasNegativas() {
         UUID medicamentoId = UUID.randomUUID();
         UUID sucursalId = UUID.randomUUID();
-        jdbc.update("INSERT INTO medicamento (id, codigo, nombre) VALUES (?, ?, ?)", medicamentoId, "M-2", "Original");
-        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)", sucursalId, "Norte");
+
+        jdbc.update("INSERT INTO medicamento (id, codigo, nombre) VALUES (?, ?, ?)",
+                medicamentoId, "M-2", "Original");
+
+        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)",
+                sucursalId, "Norte");
 
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO medicamento (id, codigo, nombre) VALUES (?, ?, ?)",
                         UUID.randomUUID(), "M-2", "Duplicado"));
+
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO existencia_sucursal (sucursal_id, medicamento_id, cantidad_fisica, cantidad_reservada) VALUES (?, ?, ?, ?)",
                         sucursalId, medicamentoId, -1, 0));
+
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO existencia_sucursal (sucursal_id, medicamento_id, cantidad_fisica, cantidad_reservada) VALUES (?, ?, ?, ?)",
                         sucursalId, medicamentoId, 2, 3));
@@ -79,16 +86,21 @@ class PruebasPersistenciaInventario {
     void baseImpideReservasDuplicadasYEstadosInvalidos() {
         UUID sucursalId = UUID.randomUUID();
         UUID recetaId = UUID.randomUUID();
-        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)", sucursalId, "Centro");
+
+        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)",
+                sucursalId, "Centro");
+
         jdbc.update("INSERT INTO reserva_existencias (id, receta_id, sucursal_id, estado, fecha_creacion, fecha_actualizacion) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 UUID.randomUUID(), recetaId, sucursalId, "RESERVADA");
 
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO reserva_existencias (id, receta_id, sucursal_id, estado, fecha_creacion, fecha_actualizacion) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                         UUID.randomUUID(), recetaId, sucursalId, "RESERVADA"));
+
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO reserva_existencias (id, receta_id, sucursal_id, estado, fecha_creacion, fecha_actualizacion) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                         UUID.randomUUID(), UUID.randomUUID(), sucursalId, "OTRO"));
+
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO reserva_existencias (id, receta_id, sucursal_id, estado, fecha_creacion, fecha_actualizacion) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                         UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "RESERVADA"));
@@ -103,11 +115,16 @@ class PruebasPersistenciaInventario {
         UUID sucursalId = UUID.randomUUID();
         UUID medicamentoId = UUID.randomUUID();
         UUID reservaId = UUID.randomUUID();
-        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)", sucursalId, "Centro");
-        jdbc.update("INSERT INTO medicamento (id, codigo, nombre) VALUES (?, ?, ?)", medicamentoId,
-                "M-" + UUID.randomUUID(), "Medicamento");
+
+        jdbc.update("INSERT INTO sucursal (id, nombre) VALUES (?, ?)",
+                sucursalId, "Centro");
+
+        jdbc.update("INSERT INTO medicamento (id, codigo, nombre) VALUES (?, ?, ?)",
+                medicamentoId, "M-" + UUID.randomUUID(), "Medicamento");
+
         jdbc.update("INSERT INTO reserva_existencias (id, receta_id, sucursal_id, estado, fecha_creacion, fecha_actualizacion) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 reservaId, UUID.randomUUID(), sucursalId, "RESERVADA");
+
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("INSERT INTO reserva_detalle (reserva_id, medicamento_id, cantidad) VALUES (?, ?, ?)",
                         reservaId, medicamentoId, 0));

@@ -1,0 +1,23 @@
+server:
+  address: 0.0.0.0
+
+spring:
+  datasource:
+    url: ${RECETAYA_DB_URL}
+    username: ${RECETAYA_DB_USUARIO}
+    password: ${RECETAYA_DB_CLAVE}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:bd/migracion-postgresql
+
+  h2:
+    console:
+      enabled: false

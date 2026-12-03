@@ -22,7 +22,7 @@ public class SolicitudConsumo {
     @Column(name = "receta_id", nullable = false, updatable = false, unique = true)
     private UUID recetaId;
 
-    @Column(name = "contenido", nullable = false, columnDefinition = "CLOB")
+    @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
     private String contenido;
 
     @Enumerated(EnumType.STRING)

@@ -1,0 +1,2 @@
+ALTER TABLE mensaje_salida
+ALTER COLUMN contenido SET DATA TYPE VARCHAR;
