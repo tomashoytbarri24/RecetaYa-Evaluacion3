@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: Repositorios Docker de RecetaYa Evaluacion 3
+
+Resources:
+
+  RepositorioAuth:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: recetaya/auth
+      ImageTagMutability: IMMUTABLE
+
+  RepositorioRecetas:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: recetaya/recetas
+      ImageTagMutability: IMMUTABLE
+
+  RepositorioInventario:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: recetaya/inventario
+      ImageTagMutability: IMMUTABLE
+
+  RepositorioDispensacion:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: recetaya/dispensacion
+      ImageTagMutability: IMMUTABLE
+
+Outputs:
+
+  AuthURI:
+    Value: !GetAtt RepositorioAuth.RepositoryUri
+
+  RecetasURI:
+    Value: !GetAtt RepositorioRecetas.RepositoryUri
+
+  InventarioURI:
+    Value: !GetAtt RepositorioInventario.RepositoryUri
+
+  DispensacionURI:
+    Value: !GetAtt RepositorioDispensacion.RepositoryUri
