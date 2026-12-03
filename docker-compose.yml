@@ -1,0 +1,74 @@
+x-entorno-comun: &entorno-comun
+  SERVER_ADDRESS: "0.0.0.0"
+  RECETAYA_JWT_SECRETO: "${RECETAYA_JWT_SECRETO:?Secreto JWT requerido}"
+  RECETAYA_JWT_EMISOR: "http://localhost:8081"
+  RECETAYA_SQS_HABILITADA: "false"
+  SPRING_H2_CONSOLE_ENABLED: "false"
+
+services:
+
+  auth:
+    image: recetaya-auth:1.0.0
+    build: ./auth
+    environment:
+      <<: *entorno-comun
+      SERVER_PORT: "8081"
+      RECETAYA_AUTH_USUARIO_INICIAL_CORREO: "${RECETAYA_AUTH_USUARIO_INICIAL_CORREO:-}"
+      RECETAYA_AUTH_USUARIO_INICIAL_CONTRASENA: "${RECETAYA_AUTH_USUARIO_INICIAL_CONTRASENA:-}"
+      RECETAYA_AUTH_USUARIO_INICIAL_NOMBRE: "${RECETAYA_AUTH_USUARIO_INICIAL_NOMBRE:-}"
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - auth-data:/app/data
+    networks:
+      - recetaya-network
+
+  recetas:
+    image: recetaya-recetas:1.0.0
+    build: ./recetas
+    environment:
+      <<: *entorno-comun
+      SERVER_PORT: "8082"
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - recetas-data:/app/data
+    networks:
+      - recetaya-network
+
+  inventario:
+    image: recetaya-inventario:1.0.0
+    build: ./inventario
+    environment:
+      <<: *entorno-comun
+      SERVER_PORT: "8080"
+      SPRING_PROFILES_ACTIVE: "desarrollo"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - inventario-data:/app/data
+    networks:
+      - recetaya-network
+
+  dispensacion:
+    image: recetaya-dispensacion:1.0.0
+    build: ./dispensacion
+    environment:
+      <<: *entorno-comun
+      SERVER_PORT: "8083"
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - dispensacion-data:/app/data
+    networks:
+      - recetaya-network
+
+networks:
+  recetaya-network:
+    driver: bridge
+
+volumes:
+  auth-data:
+  recetas-data:
+  inventario-data:
+  dispensacion-data:
