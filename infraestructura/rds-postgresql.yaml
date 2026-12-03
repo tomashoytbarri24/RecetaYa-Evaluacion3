@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Infraestructura PostgreSQL RDS para RecetaYa
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+  SubnetA:
+    Type: AWS::EC2::Subnet::Id
+
+  SubnetB:
+    Type: AWS::EC2::Subnet::Id
+
+  SwarmSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+
+  EngineVersion:
+    Type: String
+    Default: "16.16"
+
+Resources:
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Acceso privado PostgreSQL RecetaYa
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref SwarmSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: recetaya-rds-sg
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subredes para PostgreSQL RecetaYa
+      SubnetIds:
+        - !Ref SubnetA
+        - !Ref SubnetB
+
+  PostgreSQL:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: recetaya-postgresql
+      Engine: postgres
+      EngineVersion: !Ref EngineVersion
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: 20
+      StorageType: gp3
+      StorageEncrypted: true
+
+      MasterUsername: recetaya_admin
+      ManageMasterUserPassword: true
+
+      Port: 5432
+      PubliclyAccessible: false
+      MultiAZ: false
+
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroup
+
+      BackupRetentionPeriod: 1
+      AutoMinorVersionUpgrade: true
+      DeletionProtection: false
+
+      Tags:
+        - Key: Name
+          Value: recetaya-postgresql
+        - Key: Proyecto
+          Value: RecetaYa
+
+Outputs:
+  DatabaseEndpoint:
+    Value: !GetAtt PostgreSQL.Endpoint.Address
+
+  DatabasePort:
+    Value: !GetAtt PostgreSQL.Endpoint.Port
+
+  DatabaseIdentifier:
+    Value: !Ref PostgreSQL
+
+  DatabaseSecurityGroupId:
+    Value: !Ref DatabaseSecurityGroup
+
+  MasterSecretArn:
+    Value: !GetAtt PostgreSQL.MasterUserSecret.SecretArn

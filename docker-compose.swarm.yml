@@ -1,0 +1,109 @@
+
+version: "3.8"
+
+x-environment: &environment
+  SPRING_PROFILES_ACTIVE: cloud
+  SERVER_ADDRESS: "0.0.0.0"
+  SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "3"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+  RECETAYA_SQS_HABILITADA: "false"
+  RECETAYA_JWT_EMISOR: "http://localhost:8081"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50.0"
+
+x-common: &common
+  networks:
+    - recetaya
+  configs:
+    - source: recetaya_rds_ca
+      target: /etc/ssl/certs/recetaya-rds-ca.pem
+  deploy:
+    replicas: 1
+    resources:
+      limits:
+        memory: 768M
+      reservations:
+        memory: 384M
+    restart_policy:
+      condition: on-failure
+      delay: 5s
+      max_attempts: 3
+
+services:
+
+  auth:
+    <<: *common
+    image: ${RECETAYA_ECR}/recetaya/auth:1.1.0
+    environment:
+      <<: *environment
+      SERVER_PORT: "8081"
+      RECETAYA_DB_USUARIO: auth_user
+      RECETAYA_DB_URL: "jdbc:postgresql://${RECETAYA_RDS_HOST}:5432/recetaya_auth?sslmode=verify-full&sslrootcert=/etc/ssl/certs/recetaya-rds-ca.pem"
+    secrets:
+      - source: recetaya_auth_db
+        target: RECETAYA_DB_CLAVE
+      - source: recetaya_jwt
+        target: RECETAYA_JWT_SECRETO
+
+  recetas:
+    <<: *common
+    image: ${RECETAYA_ECR}/recetaya/recetas:1.1.0
+    environment:
+      <<: *environment
+      SERVER_PORT: "8082"
+      RECETAYA_DB_USUARIO: recetas_user
+      RECETAYA_DB_URL: "jdbc:postgresql://${RECETAYA_RDS_HOST}:5432/recetaya_recetas?sslmode=verify-full&sslrootcert=/etc/ssl/certs/recetaya-rds-ca.pem"
+    secrets:
+      - source: recetaya_recetas_db
+        target: RECETAYA_DB_CLAVE
+      - source: recetaya_jwt
+        target: RECETAYA_JWT_SECRETO
+
+  inventario:
+    <<: *common
+    image: ${RECETAYA_ECR}/recetaya/inventario:1.1.0
+    environment:
+      <<: *environment
+      SERVER_PORT: "8080"
+      RECETAYA_DB_USUARIO: inventario_user
+      RECETAYA_DB_URL: "jdbc:postgresql://${RECETAYA_RDS_HOST}:5432/recetaya_inventario?sslmode=verify-full&sslrootcert=/etc/ssl/certs/recetaya-rds-ca.pem"
+    secrets:
+      - source: recetaya_inventario_db
+        target: RECETAYA_DB_CLAVE
+      - source: recetaya_jwt
+        target: RECETAYA_JWT_SECRETO
+
+  dispensacion:
+    <<: *common
+    image: ${RECETAYA_ECR}/recetaya/dispensacion:1.1.0
+    environment:
+      <<: *environment
+      SERVER_PORT: "8083"
+      RECETAYA_DB_USUARIO: dispensacion_user
+      RECETAYA_DB_URL: "jdbc:postgresql://${RECETAYA_RDS_HOST}:5432/recetaya_dispensacion?sslmode=verify-full&sslrootcert=/etc/ssl/certs/recetaya-rds-ca.pem"
+    secrets:
+      - source: recetaya_dispensacion_db
+        target: RECETAYA_DB_CLAVE
+      - source: recetaya_jwt
+        target: RECETAYA_JWT_SECRETO
+
+networks:
+  recetaya:
+    driver: overlay
+    attachable: true
+
+secrets:
+  recetaya_auth_db:
+    external: true
+  recetaya_recetas_db:
+    external: true
+  recetaya_inventario_db:
+    external: true
+  recetaya_dispensacion_db:
+    external: true
+  recetaya_jwt:
+    external: true
+
+configs:
+  recetaya_rds_ca:
+    external: true
