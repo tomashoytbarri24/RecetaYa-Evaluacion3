@@ -1,0 +1,82 @@
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Mensajeria asincrona para RecetaYa
+
+Resources:
+
+  SolicitudesDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-solicitudes-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  ResultadosRecetasDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-resultados-recetas-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  ResultadosDispensacionDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-resultados-dispensacion-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  SolicitudesInventario:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-solicitudes-inventario
+      VisibilityTimeout: 180
+      ReceiveMessageWaitTimeSeconds: 20
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SolicitudesDLQ.Arn
+        maxReceiveCount: 5
+
+  ResultadosRecetas:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-resultados-recetas
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ResultadosRecetasDLQ.Arn
+        maxReceiveCount: 5
+
+  ResultadosDispensacion:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: recetaya-resultados-dispensacion
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ResultadosDispensacionDLQ.Arn
+        maxReceiveCount: 5
+
+Outputs:
+
+  SolicitudesUrl:
+    Value: !Ref SolicitudesInventario
+
+  SolicitudesArn:
+    Value: !GetAtt SolicitudesInventario.Arn
+
+  ResultadosRecetasUrl:
+    Value: !Ref ResultadosRecetas
+
+  ResultadosRecetasArn:
+    Value: !GetAtt ResultadosRecetas.Arn
+
+  ResultadosDispensacionUrl:
+    Value: !Ref ResultadosDispensacion
+
+  ResultadosDispensacionArn:
+    Value: !GetAtt ResultadosDispensacion.Arn
