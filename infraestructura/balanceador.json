@@ -1,0 +1,462 @@
+{
+    "AWSTemplateFormatVersion":  "2010-09-09",
+    "Description":  "Balanceador privado y conectividad de RecetaYa",
+    "Parameters":  {
+                       "SubnetA":  {
+                                       "Type":  "AWS::EC2::Subnet::Id"
+                                   },
+                       "WorkerId":  {
+                                        "Type":  "AWS::EC2::Instance::Id"
+                                    },
+                       "ManagerId":  {
+                                         "Type":  "AWS::EC2::Instance::Id"
+                                     },
+                       "SwarmSecurityGroupId":  {
+                                                    "Type":  "AWS::EC2::SecurityGroup::Id"
+                                                },
+                       "VpcId":  {
+                                     "Type":  "AWS::EC2::VPC::Id"
+                                 },
+                       "SubnetB":  {
+                                       "Type":  "AWS::EC2::Subnet::Id"
+                                   }
+                   },
+    "Resources":  {
+                      "SeguridadGateway":  {
+                                               "Properties":  {
+                                                                  "GroupDescription":  "RecetaYa - Gateway",
+                                                                  "VpcId":  {
+                                                                                "Ref":  "VpcId"
+                                                                            }
+                                                              },
+                                               "Type":  "AWS::EC2::SecurityGroup"
+                                           },
+                      "SeguridadLambda":  {
+                                              "Properties":  {
+                                                                 "GroupDescription":  "RecetaYa - Lambda",
+                                                                 "VpcId":  {
+                                                                               "Ref":  "VpcId"
+                                                                           }
+                                                             },
+                                              "Type":  "AWS::EC2::SecurityGroup"
+                                          },
+                      "SeguridadBalanceador":  {
+                                                   "Properties":  {
+                                                                      "GroupDescription":  "RecetaYa - Balanceador",
+                                                                      "VpcId":  {
+                                                                                    "Ref":  "VpcId"
+                                                                                }
+                                                                  },
+                                                   "Type":  "AWS::EC2::SecurityGroup"
+                                               },
+                      "EntradaGateway":  {
+                                             "Properties":  {
+                                                                "IpProtocol":  "tcp",
+                                                                "ToPort":  80,
+                                                                "SourceSecurityGroupId":  {
+                                                                                              "Ref":  "SeguridadGateway"
+                                                                                          },
+                                                                "FromPort":  80,
+                                                                "GroupId":  {
+                                                                                "Ref":  "SeguridadBalanceador"
+                                                                            }
+                                                            },
+                                             "Type":  "AWS::EC2::SecurityGroupIngress"
+                                         },
+                      "EntradaLambda":  {
+                                            "Properties":  {
+                                                               "IpProtocol":  "tcp",
+                                                               "ToPort":  8080,
+                                                               "SourceSecurityGroupId":  {
+                                                                                             "Ref":  "SeguridadLambda"
+                                                                                         },
+                                                               "FromPort":  8080,
+                                                               "GroupId":  {
+                                                                               "Ref":  "SeguridadBalanceador"
+                                                                           }
+                                                           },
+                                            "Type":  "AWS::EC2::SecurityGroupIngress"
+                                        },
+                      "EntradaSwarm":  {
+                                           "Properties":  {
+                                                              "IpProtocol":  "tcp",
+                                                              "ToPort":  8083,
+                                                              "SourceSecurityGroupId":  {
+                                                                                            "Ref":  "SeguridadBalanceador"
+                                                                                        },
+                                                              "FromPort":  8080,
+                                                              "GroupId":  {
+                                                                              "Ref":  "SwarmSecurityGroupId"
+                                                                          }
+                                                          },
+                                           "Type":  "AWS::EC2::SecurityGroupIngress"
+                                       },
+                      "Balanceador":  {
+                                          "Properties":  {
+                                                             "Name":  "recetaya-interno",
+                                                             "IpAddressType":  "ipv4",
+                                                             "Type":  "application",
+                                                             "SecurityGroups":  [
+                                                                                    {
+                                                                                        "Ref":  "SeguridadBalanceador"
+                                                                                    }
+                                                                                ],
+                                                             "Subnets":  [
+                                                                             {
+                                                                                 "Ref":  "SubnetA"
+                                                                             },
+                                                                             {
+                                                                                 "Ref":  "SubnetB"
+                                                                             }
+                                                                         ],
+                                                             "Scheme":  "internal"
+                                                         },
+                                          "Type":  "AWS::ElasticLoadBalancingV2::LoadBalancer"
+                                      },
+                      "ListenerGateway":  {
+                                              "Properties":  {
+                                                                 "Port":  80,
+                                                                 "Protocol":  "HTTP",
+                                                                 "LoadBalancerArn":  {
+                                                                                         "Ref":  "Balanceador"
+                                                                                     },
+                                                                 "DefaultActions":  [
+                                                                                        {
+                                                                                            "Type":  "fixed-response",
+                                                                                            "FixedResponseConfig":  {
+                                                                                                                        "ContentType":  "application/json",
+                                                                                                                        "MessageBody":  "{\"error\":\"Ruta no disponible\"}",
+                                                                                                                        "StatusCode":  "404"
+                                                                                                                    }
+                                                                                        }
+                                                                                    ]
+                                                             },
+                                              "Type":  "AWS::ElasticLoadBalancingV2::Listener"
+                                          },
+                      "DestinoAuth":  {
+                                          "Properties":  {
+                                                             "HealthCheckProtocol":  "HTTP",
+                                                             "HealthCheckPath":  "/actuator/health",
+                                                             "UnhealthyThresholdCount":  2,
+                                                             "Matcher":  {
+                                                                             "HttpCode":  "200"
+                                                                         },
+                                                             "VpcId":  {
+                                                                           "Ref":  "VpcId"
+                                                                       },
+                                                             "Name":  "ry-auth",
+                                                             "TargetType":  "instance",
+                                                             "HealthCheckIntervalSeconds":  15,
+                                                             "Port":  8081,
+                                                             "HealthyThresholdCount":  2,
+                                                             "Protocol":  "HTTP",
+                                                             "Targets":  [
+                                                                             {
+                                                                                 "Id":  {
+                                                                                            "Ref":  "ManagerId"
+                                                                                        }
+                                                                             },
+                                                                             {
+                                                                                 "Id":  {
+                                                                                            "Ref":  "WorkerId"
+                                                                                        }
+                                                                             }
+                                                                         ]
+                                                         },
+                                          "Type":  "AWS::ElasticLoadBalancingV2::TargetGroup"
+                                      },
+                      "RutaAuth":  {
+                                       "Properties":  {
+                                                          "Priority":  10,
+                                                          "ListenerArn":  {
+                                                                              "Ref":  "ListenerGateway"
+                                                                          },
+                                                          "Actions":  [
+                                                                          {
+                                                                              "TargetGroupArn":  {
+                                                                                                     "Ref":  "DestinoAuth"
+                                                                                                 },
+                                                                              "Type":  "forward"
+                                                                          }
+                                                                      ],
+                                                          "Conditions":  [
+                                                                             {
+                                                                                 "Field":  "path-pattern",
+                                                                                 "PathPatternConfig":  {
+                                                                                                           "Values":  [
+                                                                                                                          "/api/v1/autenticacion/*",
+                                                                                                                          "/api/v1/auth/*"
+                                                                                                                      ]
+                                                                                                       }
+                                                                             }
+                                                                         ]
+                                                      },
+                                       "Type":  "AWS::ElasticLoadBalancingV2::ListenerRule"
+                                   },
+                      "DestinoRecetas":  {
+                                             "Properties":  {
+                                                                "HealthCheckProtocol":  "HTTP",
+                                                                "HealthCheckPath":  "/actuator/health",
+                                                                "UnhealthyThresholdCount":  2,
+                                                                "Matcher":  {
+                                                                                "HttpCode":  "200"
+                                                                            },
+                                                                "VpcId":  {
+                                                                              "Ref":  "VpcId"
+                                                                          },
+                                                                "Name":  "ry-recetas",
+                                                                "TargetType":  "instance",
+                                                                "HealthCheckIntervalSeconds":  15,
+                                                                "Port":  8082,
+                                                                "HealthyThresholdCount":  2,
+                                                                "Protocol":  "HTTP",
+                                                                "Targets":  [
+                                                                                {
+                                                                                    "Id":  {
+                                                                                               "Ref":  "ManagerId"
+                                                                                           }
+                                                                                },
+                                                                                {
+                                                                                    "Id":  {
+                                                                                               "Ref":  "WorkerId"
+                                                                                           }
+                                                                                }
+                                                                            ]
+                                                            },
+                                             "Type":  "AWS::ElasticLoadBalancingV2::TargetGroup"
+                                         },
+                      "RutaRecetas":  {
+                                          "Properties":  {
+                                                             "Priority":  20,
+                                                             "ListenerArn":  {
+                                                                                 "Ref":  "ListenerGateway"
+                                                                             },
+                                                             "Actions":  [
+                                                                             {
+                                                                                 "TargetGroupArn":  {
+                                                                                                        "Ref":  "DestinoRecetas"
+                                                                                                    },
+                                                                                 "Type":  "forward"
+                                                                             }
+                                                                         ],
+                                                             "Conditions":  [
+                                                                                {
+                                                                                    "Field":  "path-pattern",
+                                                                                    "PathPatternConfig":  {
+                                                                                                              "Values":  [
+                                                                                                                             "/api/v1/recetas",
+                                                                                                                             "/api/v1/recetas/*"
+                                                                                                                         ]
+                                                                                                          }
+                                                                                }
+                                                                            ]
+                                                         },
+                                          "Type":  "AWS::ElasticLoadBalancingV2::ListenerRule"
+                                      },
+                      "DestinoInventario":  {
+                                                "Properties":  {
+                                                                   "HealthCheckProtocol":  "HTTP",
+                                                                   "HealthCheckPath":  "/actuator/health",
+                                                                   "UnhealthyThresholdCount":  2,
+                                                                   "Matcher":  {
+                                                                                   "HttpCode":  "200"
+                                                                               },
+                                                                   "VpcId":  {
+                                                                                 "Ref":  "VpcId"
+                                                                             },
+                                                                   "Name":  "ry-inventario",
+                                                                   "TargetType":  "instance",
+                                                                   "HealthCheckIntervalSeconds":  15,
+                                                                   "Port":  8080,
+                                                                   "HealthyThresholdCount":  2,
+                                                                   "Protocol":  "HTTP",
+                                                                   "Targets":  [
+                                                                                   {
+                                                                                       "Id":  {
+                                                                                                  "Ref":  "ManagerId"
+                                                                                              }
+                                                                                   },
+                                                                                   {
+                                                                                       "Id":  {
+                                                                                                  "Ref":  "WorkerId"
+                                                                                              }
+                                                                                   }
+                                                                               ]
+                                                               },
+                                                "Type":  "AWS::ElasticLoadBalancingV2::TargetGroup"
+                                            },
+                      "RutaInventario":  {
+                                             "Properties":  {
+                                                                "Priority":  30,
+                                                                "ListenerArn":  {
+                                                                                    "Ref":  "ListenerGateway"
+                                                                                },
+                                                                "Actions":  [
+                                                                                {
+                                                                                    "TargetGroupArn":  {
+                                                                                                           "Ref":  "DestinoInventario"
+                                                                                                       },
+                                                                                    "Type":  "forward"
+                                                                                }
+                                                                            ],
+                                                                "Conditions":  [
+                                                                                   {
+                                                                                       "Field":  "path-pattern",
+                                                                                       "PathPatternConfig":  {
+                                                                                                                 "Values":  [
+                                                                                                                                "/api/v1/inventario",
+                                                                                                                                "/api/v1/inventario/*"
+                                                                                                                            ]
+                                                                                                             }
+                                                                                   }
+                                                                               ]
+                                                            },
+                                             "Type":  "AWS::ElasticLoadBalancingV2::ListenerRule"
+                                         },
+                      "DestinoDispensacion":  {
+                                                  "Properties":  {
+                                                                     "HealthCheckProtocol":  "HTTP",
+                                                                     "HealthCheckPath":  "/actuator/health",
+                                                                     "UnhealthyThresholdCount":  2,
+                                                                     "Matcher":  {
+                                                                                     "HttpCode":  "200"
+                                                                                 },
+                                                                     "VpcId":  {
+                                                                                   "Ref":  "VpcId"
+                                                                               },
+                                                                     "Name":  "ry-dispensacion",
+                                                                     "TargetType":  "instance",
+                                                                     "HealthCheckIntervalSeconds":  15,
+                                                                     "Port":  8083,
+                                                                     "HealthyThresholdCount":  2,
+                                                                     "Protocol":  "HTTP",
+                                                                     "Targets":  [
+                                                                                     {
+                                                                                         "Id":  {
+                                                                                                    "Ref":  "ManagerId"
+                                                                                                }
+                                                                                     },
+                                                                                     {
+                                                                                         "Id":  {
+                                                                                                    "Ref":  "WorkerId"
+                                                                                                }
+                                                                                     }
+                                                                                 ]
+                                                                 },
+                                                  "Type":  "AWS::ElasticLoadBalancingV2::TargetGroup"
+                                              },
+                      "RutaDispensacion":  {
+                                               "Properties":  {
+                                                                  "Priority":  40,
+                                                                  "ListenerArn":  {
+                                                                                      "Ref":  "ListenerGateway"
+                                                                                  },
+                                                                  "Actions":  [
+                                                                                  {
+                                                                                      "TargetGroupArn":  {
+                                                                                                             "Ref":  "DestinoDispensacion"
+                                                                                                         },
+                                                                                      "Type":  "forward"
+                                                                                  }
+                                                                              ],
+                                                                  "Conditions":  [
+                                                                                     {
+                                                                                         "Field":  "path-pattern",
+                                                                                         "PathPatternConfig":  {
+                                                                                                                   "Values":  [
+                                                                                                                                  "/api/v1/dispensaciones",
+                                                                                                                                  "/api/v1/dispensaciones/*"
+                                                                                                                              ]
+                                                                                                               }
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                               "Type":  "AWS::ElasticLoadBalancingV2::ListenerRule"
+                                           },
+                      "ListenerLambda":  {
+                                             "Properties":  {
+                                                                "Port":  8080,
+                                                                "Protocol":  "HTTP",
+                                                                "LoadBalancerArn":  {
+                                                                                        "Ref":  "Balanceador"
+                                                                                    },
+                                                                "DefaultActions":  [
+                                                                                       {
+                                                                                           "Type":  "fixed-response",
+                                                                                           "FixedResponseConfig":  {
+                                                                                                                       "ContentType":  "application/json",
+                                                                                                                       "MessageBody":  "{\"error\":\"Ruta no disponible\"}",
+                                                                                                                       "StatusCode":  "404"
+                                                                                                                   }
+                                                                                       }
+                                                                                   ]
+                                                            },
+                                             "Type":  "AWS::ElasticLoadBalancingV2::Listener"
+                                         },
+                      "RutaLambda":  {
+                                         "Properties":  {
+                                                            "Priority":  10,
+                                                            "ListenerArn":  {
+                                                                                "Ref":  "ListenerLambda"
+                                                                            },
+                                                            "Actions":  [
+                                                                            {
+                                                                                "TargetGroupArn":  {
+                                                                                                       "Ref":  "DestinoInventario"
+                                                                                                   },
+                                                                                "Type":  "forward"
+                                                                            }
+                                                                        ],
+                                                            "Conditions":  [
+                                                                               {
+                                                                                   "Field":  "path-pattern",
+                                                                                   "PathPatternConfig":  {
+                                                                                                             "Values":  [
+                                                                                                                            "/interno/inventario/eventos"
+                                                                                                                        ]
+                                                                                                         }
+                                                                               },
+                                                                               {
+                                                                                   "HttpRequestMethodConfig":  {
+                                                                                                                   "Values":  [
+                                                                                                                                  "POST"
+                                                                                                                              ]
+                                                                                                               },
+                                                                                   "Field":  "http-request-method"
+                                                                               }
+                                                                           ]
+                                                        },
+                                         "Type":  "AWS::ElasticLoadBalancingV2::ListenerRule"
+                                     }
+                  },
+    "Outputs":  {
+                    "LambdaSecurityGroupId":  {
+                                                  "Value":  {
+                                                                "Ref":  "SeguridadLambda"
+                                                            }
+                                              },
+                    "ListenerLambdaArn":  {
+                                              "Value":  {
+                                                            "Ref":  "ListenerLambda"
+                                                        }
+                                          },
+                    "ListenerGatewayArn":  {
+                                               "Value":  {
+                                                             "Ref":  "ListenerGateway"
+                                                         }
+                                           },
+                    "BalanceadorDNS":  {
+                                           "Value":  {
+                                                         "Fn::GetAtt":  [
+                                                                            "Balanceador",
+                                                                            "DNSName"
+                                                                        ]
+                                                     }
+                                       },
+                    "GatewaySecurityGroupId":  {
+                                                   "Value":  {
+                                                                 "Ref":  "SeguridadGateway"
+                                                             }
+                                               }
+                }
+}
