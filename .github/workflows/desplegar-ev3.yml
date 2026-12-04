@@ -1,6 +1,18 @@
 name: RecetaYa EV3 - Despliegue continuo
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+    secrets:
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      AWS_SESSION_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       version:
