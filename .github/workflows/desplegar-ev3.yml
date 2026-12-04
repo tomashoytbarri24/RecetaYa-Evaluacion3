@@ -1,0 +1,125 @@
+name: RecetaYa EV3 - Despliegue continuo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Etiqueta publicada en ECR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recetaya-deploy
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    if: github.ref == 'refs/heads/evaluacion-3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+
+    env:
+      AWS_REGION: us-east-1
+      MANAGER: i-0bd9a28efddd9cd3c
+      VERSION: ${{ inputs.version }}
+      AWS_PAGER: ''
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v5
+
+      - name: Configurar AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Desplegar mediante Systems Manager
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          [[ "$VERSION" =~ ^ci-[0-9]+-[0-9]+$ ]]
+
+          jq -n \
+            --arg version "$VERSION" \
+            --rawfile script infraestructura/scripts/desplegar-swarm.sh \
+            '{
+              commands: [
+                ("bash -s -- " + $version + " <<\u0027RECETAYA_SCRIPT\u0027\n" + $script + "\nRECETAYA_SCRIPT")
+              ],
+              executionTimeout: ["2400"]
+            }' > /tmp/recetaya-ssm.json
+
+          id="$(aws ssm send-command \
+            --instance-ids "$MANAGER" \
+            --document-name AWS-RunShellScript \
+            --parameters file:///tmp/recetaya-ssm.json \
+            --query Command.CommandId \
+            --output text)"
+
+          echo "Comando SSM: $id"
+
+          for intento in {1..180}; do
+            if resultado="$(aws ssm get-command-invocation \
+              --command-id "$id" \
+              --instance-id "$MANAGER" \
+              --output json 2>/dev/null)"; then
+
+              estado="$(jq -r '.Status' <<< "$resultado")"
+
+              echo "Estado SSM: $estado"
+
+              case "$estado" in
+                Success)
+                  jq -r '.StandardOutputContent' <<< "$resultado"
+                  exit 0
+                  ;;
+                Pending|InProgress|Delayed)
+                  ;;
+                *)
+                  jq -r '.StandardOutputContent,.StandardErrorContent' <<< "$resultado"
+                  exit 1
+                  ;;
+              esac
+            fi
+
+            sleep 15
+          done
+
+          echo "Tiempo de seguimiento agotado. Revisar SSM."
+          exit 1
+
+      - name: Verificar API Gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          api="https://4h91cf3qyl.execute-api.us-east-1.amazonaws.com"
+
+          verificar() {
+            for intento in {1..30}; do
+              codigo="$(curl -sS -o /dev/null -w '%{http_code}' \
+                --max-time 10 "$api$1")" || codigo=000
+
+              if [[ "$codigo" == "$2" ]]; then
+                echo "$1 : HTTP $codigo OK"
+                return 0
+              fi
+
+              sleep 5
+            done
+            return 1
+          }
+
+          verificar /api/v1/inventario/medicamentos 200
+          verificar /api/v1/recetas 401
+          verificar /api/v1/dispensaciones 401
+          verificar /interno/inventario/eventos 404
+
+          echo "API GATEWAY: OK"
