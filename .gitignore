@@ -20,3 +20,6 @@ recetya-ya/inventario.zip
 EP2_JVY0101_Estudiante.pdf
 inventario.zip
 **/inventario.zip
+
+__pycache__/
+*.pyc
