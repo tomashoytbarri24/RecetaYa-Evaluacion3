@@ -1,0 +1,195 @@
+{
+    "Outputs":  {
+                    "ApiId":  {
+                                  "Value":  {
+                                                "Ref":  "Api"
+                                            }
+                              },
+                    "ApiUrl":  {
+                                   "Value":  {
+                                                 "Fn::GetAtt":  [
+                                                                    "Api",
+                                                                    "ApiEndpoint"
+                                                                ]
+                                             }
+                               }
+                },
+    "Description":  "API Gateway de RecetaYa con integracion privada",
+    "AWSTemplateFormatVersion":  "2010-09-09",
+    "Resources":  {
+                      "Api":  {
+                                  "Properties":  {
+                                                     "ProtocolType":  "HTTP",
+                                                     "Name":  "recetaya-api"
+                                                 },
+                                  "Type":  "AWS::ApiGatewayV2::Api"
+                              },
+                      "Ruta4":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/recetas/{proxy+}",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Ruta6":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/inventario/{proxy+}",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Ruta2":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/auth/{proxy+}",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Integracion":  {
+                                          "Properties":  {
+                                                             "RequestParameters":  {
+                                                                                       "overwrite:path":  "$request.path"
+                                                                                   },
+                                                             "TimeoutInMillis":  29000,
+                                                             "ApiId":  {
+                                                                           "Ref":  "Api"
+                                                                       },
+                                                             "ConnectionId":  {
+                                                                                  "Ref":  "EnlaceVpc"
+                                                                              },
+                                                             "ConnectionType":  "VPC_LINK",
+                                                             "PayloadFormatVersion":  "1.0",
+                                                             "IntegrationType":  "HTTP_PROXY",
+                                                             "IntegrationMethod":  "ANY",
+                                                             "IntegrationUri":  "arn:aws:elasticloadbalancing:us-east-1:726923057054:listener/app/recetaya-interno/b2c80d973ce60e29/a64621f896a0f7c9"
+                                                         },
+                                          "Type":  "AWS::ApiGatewayV2::Integration"
+                                      },
+                      "Ruta1":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/autenticacion/{proxy+}",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Ruta7":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/dispensaciones",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Ruta3":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/recetas",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "Etapa":  {
+                                    "Properties":  {
+                                                       "AutoDeploy":  true,
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "StageName":  "$default",
+                                                       "DefaultRouteSettings":  {
+                                                                                    "ThrottlingBurstLimit":  50,
+                                                                                    "ThrottlingRateLimit":  25
+                                                                                },
+                                                       "AccessLogSettings":  {
+                                                                                 "Format":  "{\"requestId\":\"$context.requestId\",\"method\":\"$context.httpMethod\",\"route\":\"$context.routeKey\",\"status\":\"$context.status\",\"latency\":\"$context.responseLatency\"}",
+                                                                                 "DestinationArn":  {
+                                                                                                        "Fn::GetAtt":  [
+                                                                                                                           "Registros",
+                                                                                                                           "Arn"
+                                                                                                                       ]
+                                                                                                    }
+                                                                             }
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Stage"
+                                },
+                      "Registros":  {
+                                        "Properties":  {
+                                                           "LogGroupName":  "/aws/apigateway/recetaya-api",
+                                                           "RetentionInDays":  7
+                                                       },
+                                        "Type":  "AWS::Logs::LogGroup"
+                                    },
+                      "Ruta8":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/dispensaciones/{proxy+}",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                },
+                      "EnlaceVpc":  {
+                                        "Properties":  {
+                                                           "SubnetIds":  [
+                                                                             "subnet-0c33da3079540ff73",
+                                                                             "subnet-0ef0ebd6d69fdb1e1"
+                                                                         ],
+                                                           "Name":  "recetaya-vpc-link",
+                                                           "SecurityGroupIds":  [
+                                                                                    "sg-01b8a485125be6a98"
+                                                                                ]
+                                                       },
+                                        "Type":  "AWS::ApiGatewayV2::VpcLink"
+                                    },
+                      "Ruta5":  {
+                                    "Properties":  {
+                                                       "RouteKey":  "ANY /api/v1/inventario",
+                                                       "ApiId":  {
+                                                                     "Ref":  "Api"
+                                                                 },
+                                                       "Target":  {
+                                                                      "Fn::Sub":  "integrations/${Integracion}"
+                                                                  },
+                                                       "AuthorizationType":  "NONE"
+                                                   },
+                                    "Type":  "AWS::ApiGatewayV2::Route"
+                                }
+                  }
+}
