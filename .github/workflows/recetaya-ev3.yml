@@ -7,28 +7,7 @@ on:
     branches: [evaluacion-3, main]
   workflow_dispatch:
     inputs:
-      configurar:
-    name: Configurar infraestructura AWS
-    needs: pruebas
-    if: github.event_name == 'workflow_dispatch' && inputs.publicar == true && github.ref == 'refs/heads/evaluacion-3'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Configurar AWS
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-          aws-region: us-east-1
-
-      - name: Configurar recursos CloudFormation
-        run: bash infraestructura/scripts/configurar-cloud.sh
-
-  publicar:
+      publicar:
         description: Publicar imagenes en Amazon ECR
         type: boolean
         default: false
