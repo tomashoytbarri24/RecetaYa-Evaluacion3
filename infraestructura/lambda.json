@@ -1,0 +1,117 @@
+{
+    "Description":  "Procesamiento asincrono RecetaYa con AWS Lambda",
+    "Outputs":  {
+                    "FuncionArn":  {
+                                       "Value":  {
+                                                     "Fn::GetAtt":  [
+                                                                        "FuncionInventario",
+                                                                        "Arn"
+                                                                    ]
+                                                 }
+                                   },
+                    "SecretoArn":  {
+                                       "Value":  {
+                                                     "Ref":  "SecretoLambda"
+                                                 }
+                                   },
+                    "ConsumidorId":  {
+                                         "Value":  {
+                                                       "Ref":  "ConsumidorSqs"
+                                                   }
+                                     }
+                },
+    "Resources":  {
+                      "RegistrosLambda":  {
+                                              "Properties":  {
+                                                                 "LogGroupName":  "/aws/lambda/recetaya-procesar-inventario",
+                                                                 "RetentionInDays":  7
+                                                             },
+                                              "Type":  "AWS::Logs::LogGroup"
+                                          },
+                      "ConsumidorSqs":  {
+                                            "Properties":  {
+                                                               "FunctionResponseTypes":  [
+                                                                                             "ReportBatchItemFailures"
+                                                                                         ],
+                                                               "BatchSize":  1,
+                                                               "EventSourceArn":  "arn:aws:sqs:us-east-1:726923057054:recetaya-solicitudes-inventario",
+                                                               "Enabled":  {
+                                                                               "Fn::If":  [
+                                                                                              "ConsumidorActivo",
+                                                                                              true,
+                                                                                              false
+                                                                                          ]
+                                                                           },
+                                                               "FunctionName":  {
+                                                                                    "Ref":  "FuncionInventario"
+                                                                                }
+                                                           },
+                                            "Type":  "AWS::Lambda::EventSourceMapping"
+                                        },
+                      "FuncionInventario":  {
+                                                "Properties":  {
+                                                                   "Handler":  "index.lambda_handler",
+                                                                   "FunctionName":  "recetaya-procesar-inventario",
+                                                                   "Code":  {
+                                                                                "ZipFile":  "import os\r\nimport logging\r\nimport urllib.request\r\n\r\nlogger = logging.getLogger()\r\nlogger.setLevel(logging.INFO)\r\n\r\n\r\ndef lambda_handler(event, context):\r\n    url = os.environ[\"INVENTARIO_URL\"].rstrip(\"/\")\r\n    secreto = os.environ[\"RECETAYA_LAMBDA_SECRETO\"]\r\n\r\n    fallidos = []\r\n\r\n    for registro in event[\"Records\"]:\r\n        mensaje_id = registro[\"messageId\"]\r\n\r\n        try:\r\n            solicitud = urllib.request.Request(\r\n                url=f\"{url}/interno/inventario/eventos\",\r\n                data=registro[\"body\"].encode(\"utf-8\"),\r\n                headers={\r\n                    \"Content-Type\": \"application/json\",\r\n                    \"X-RecetaYa-Interno\": secreto\r\n                },\r\n                method=\"POST\"\r\n            )\r\n\r\n            with urllib.request.urlopen(\r\n                solicitud, timeout=10\r\n            ) as respuesta:\r\n                if not 200 \u003c= respuesta.status \u003c 300:\r\n                    raise RuntimeError(\"Respuesta no satisfactoria\")\r\n\r\n            logger.info(\r\n                \"Solicitud procesada correctamente: %s\",\r\n                mensaje_id\r\n            )\r\n\r\n        except Exception as error:\r\n            logger.error(\r\n                \"Solicitud pendiente de reintento: %s - %s\",\r\n                mensaje_id,\r\n                type(error).__name__\r\n            )\r\n\r\n            fallidos.append({\r\n                \"itemIdentifier\": mensaje_id\r\n            })\r\n\r\n    return {\r\n        \"batchItemFailures\": fallidos\r\n    }\r\n"
+                                                                            },
+                                                                   "Role":  "arn:aws:iam::726923057054:role/LabRole",
+                                                                   "VpcConfig":  {
+                                                                                     "SecurityGroupIds":  [
+                                                                                                              "sg-01feb2045b30573d8"
+                                                                                                          ],
+                                                                                     "SubnetIds":  [
+                                                                                                       "subnet-0c33da3079540ff73",
+                                                                                                       "subnet-0ef0ebd6d69fdb1e1"
+                                                                                                   ]
+                                                                                 },
+                                                                   "Timeout":  30,
+                                                                   "MemorySize":  128,
+                                                                   "Runtime":  "python3.13",
+                                                                   "Environment":  {
+                                                                                       "Variables":  {
+                                                                                                         "INVENTARIO_URL":  "http://internal-recetaya-interno-299059854.us-east-1.elb.amazonaws.com:8080",
+                                                                                                         "RECETAYA_LAMBDA_SECRETO":  {
+                                                                                                                                         "Fn::Sub":  "{{resolve:secretsmanager:${SecretoLambda}:SecretString:clave}}"
+                                                                                                                                     }
+                                                                                                     }
+                                                                                   }
+                                                               },
+                                                "DependsOn":  "RegistrosLambda",
+                                                "Type":  "AWS::Lambda::Function"
+                                            },
+                      "SecretoLambda":  {
+                                            "Properties":  {
+                                                               "GenerateSecretString":  {
+                                                                                            "ExcludePunctuation":  true,
+                                                                                            "GenerateStringKey":  "clave",
+                                                                                            "PasswordLength":  64,
+                                                                                            "SecretStringTemplate":  "{}"
+                                                                                        },
+                                                               "Name":  "recetaya/lambda/inventario"
+                                                           },
+                                            "Type":  "AWS::SecretsManager::Secret"
+                                        }
+                  },
+    "Conditions":  {
+                       "ConsumidorActivo":  {
+                                                "Fn::Equals":  [
+                                                                   {
+                                                                       "Ref":  "ActivarConsumidor"
+                                                                   },
+                                                                   "true"
+                                                               ]
+                                            }
+                   },
+    "AWSTemplateFormatVersion":  "2010-09-09",
+    "Parameters":  {
+                       "ActivarConsumidor":  {
+                                                 "Default":  "false",
+                                                 "AllowedValues":  [
+                                                                       "true",
+                                                                       "false"
+                                                                   ],
+                                                 "Type":  "String"
+                                             }
+                   }
+}
