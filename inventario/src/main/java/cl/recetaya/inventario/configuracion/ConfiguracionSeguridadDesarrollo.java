@@ -15,7 +15,8 @@ public class ConfiguracionSeguridadDesarrollo {
     @Bean
     SecurityFilterChain cadenaSeguridadDesarrollo(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(autorizacion -> autorizacion
-                        .requestMatchers(HttpMethod.GET, "/api/v1/inventario", "/api/v1/inventario/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/inventario/reservas/**").hasRole("FARMACEUTICO")
+                .requestMatchers(HttpMethod.GET, "/api/v1/inventario", "/api/v1/inventario/**").permitAll()
                         .requestMatchers("/api/v1/inventario/**").hasRole("FARMACEUTICO")
                         .requestMatchers("/consola-h2/**", "/actuator/health").permitAll()
                         .anyRequest().denyAll())

@@ -40,6 +40,7 @@ public class ConfiguracionSeguridadRecetas {
     @Bean
     SecurityFilterChain cadenaSeguridadRecetas(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(autorizacion -> autorizacion
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/recetas/{id}/dispensable").hasRole("FARMACEUTICO")
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/v1/recetas", "/api/v1/recetas/**").hasRole("MEDICO")
                 .anyRequest().denyAll())

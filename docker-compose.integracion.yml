@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+
+  auth:
+    ports:
+      - "8081:8081"
+
+  recetas:
+    image: ${RECETAYA_ECR}/recetaya/recetas:1.2.0
+    ports:
+      - "8082:8082"
+    environment:
+      AWS_REGION: us-east-1
+      RECETAYA_SQS_HABILITADA: "${RECETAYA_SQS_ACTIVAR:-false}"
+      RECETAYA_SQS_SOLICITUDES: "${RECETAYA_SQS_SOLICITUDES}"
+      RECETAYA_SQS_RESULTADOS_RECETAS: "${RECETAYA_SQS_RESULTADOS_RECETAS}"
+
+  inventario:
+    image: ${RECETAYA_ECR}/recetaya/inventario:1.2.0
+    ports:
+      - "8080:8080"
+    environment:
+      AWS_REGION: us-east-1
+      RECETAYA_SQS_HABILITADA: "${RECETAYA_SQS_ACTIVAR:-false}"
+      RECETAYA_INTEGRACION_LAMBDA_HABILITADA: "true"
+      RECETAYA_SQS_SOLICITUDES: "${RECETAYA_SQS_SOLICITUDES}"
+      RECETAYA_SQS_RESULTADOS: "${RECETAYA_SQS_RESULTADOS_RECETAS}"
+      RECETAYA_SQS_RESULTADOS_DISPENSACION: "${RECETAYA_SQS_RESULTADOS_DISPENSACION}"
+    secrets:
+      - source: recetaya_lambda
+        target: RECETAYA_LAMBDA_SECRETO
+
+  dispensacion:
+    image: ${RECETAYA_ECR}/recetaya/dispensacion:1.2.0
+    ports:
+      - "8083:8083"
+    environment:
+      AWS_REGION: us-east-1
+      RECETAYA_SQS_HABILITADA: "${RECETAYA_SQS_ACTIVAR:-false}"
+      RECETAYA_SQS_SOLICITUDES: "${RECETAYA_SQS_SOLICITUDES}"
+      RECETAYA_SQS_RESULTADOS_DISPENSACION: "${RECETAYA_SQS_RESULTADOS_DISPENSACION}"
+      RECETAYA_RECETAS_URL: "http://recetas:8082"
+      RECETAYA_INVENTARIO_URL: "http://inventario:8080"
+
+secrets:
+  recetaya_lambda:
+    external: true
