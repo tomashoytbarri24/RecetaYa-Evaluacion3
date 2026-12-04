@@ -15,15 +15,40 @@ public class ConfiguracionSeguridad {
 
     @Bean
     SecurityFilterChain cadenaSeguridad(HttpSecurity http) throws Exception {
+
         http.authorizeHttpRequests(autorizacion -> autorizacion
-                .requestMatchers(HttpMethod.GET, "/api/v1/inventario", "/api/v1/inventario/**").permitAll()
-                .requestMatchers("/api/v1/inventario/**").hasRole("FARMACEUTICO")
-                .requestMatchers("/actuator/health").permitAll()
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/interno/inventario/eventos"
+                ).permitAll()
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/inventario",
+                        "/api/v1/inventario/**"
+                ).permitAll()
+
+                .requestMatchers("/api/v1/inventario/**")
+                .hasRole("FARMACEUTICO")
+
+                .requestMatchers("/actuator/health")
+                .permitAll()
+
                 .anyRequest().denyAll())
+
                 .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .oauth2ResourceServer(recurso -> recurso.jwt(jwt -> jwt.jwtAuthenticationConverter(
-                        ConfiguracionJwtInventario.convertidorAutenticacion())));
+
+                .sessionManagement(sesion ->
+                        sesion.sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS))
+
+                .oauth2ResourceServer(recurso ->
+                        recurso.jwt(jwt ->
+                                jwt.jwtAuthenticationConverter(
+                                        ConfiguracionJwtInventario
+                                                .convertidorAutenticacion())));
+
         return http.build();
     }
 }

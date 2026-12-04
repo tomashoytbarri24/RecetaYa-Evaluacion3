@@ -76,7 +76,7 @@ class PruebasEventosInventario {
 
         when(cliente.sendMessage(any(SendMessageRequest.class))).thenReturn(
                 SendMessageResponse.builder().messageId("resultado-sqs").build());
-        new PublicadorSqs(cliente, bandeja, "cola-resultados").publicar();
+        new PublicadorSqs(cliente, bandeja, "cola-resultados", "cola-resultados").publicar();
         verify(cliente).sendMessage(any(SendMessageRequest.class));
         assertEquals(EstadoMensajeSalida.PUBLICADO, salidas.findById(salida.obtenerId()).orElseThrow().obtenerEstado());
     }
@@ -126,7 +126,7 @@ class PruebasEventosInventario {
         SqsClient cliente = mock(SqsClient.class);
         when(cliente.sendMessage(any(SendMessageRequest.class))).thenThrow(new IllegalStateException("cola no disponible"));
 
-        new PublicadorSqs(cliente, bandeja, "cola-resultados").publicar();
+        new PublicadorSqs(cliente, bandeja, "cola-resultados", "cola-resultados").publicar();
 
         MensajeSalida salida = salidas.buscarPorSolicitud(solicitudId).orElseThrow();
         assertEquals(EstadoMensajeSalida.PENDIENTE, salida.obtenerEstado());
