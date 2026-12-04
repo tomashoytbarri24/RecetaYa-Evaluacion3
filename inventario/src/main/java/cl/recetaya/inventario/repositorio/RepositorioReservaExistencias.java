@@ -20,4 +20,8 @@ public interface RepositorioReservaExistencias extends JpaRepository<ReservaExis
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from ReservaExistencias r join fetch r.sucursal where r.recetaId = :recetaId")
     Optional<ReservaExistencias> buscarPorRecetaParaActualizar(@Param("recetaId") UUID recetaId);
+
+    java.util.List<ReservaExistencias> findByEstado(
+        cl.recetaya.inventario.entidad.EstadoReserva estado
+    );
 }

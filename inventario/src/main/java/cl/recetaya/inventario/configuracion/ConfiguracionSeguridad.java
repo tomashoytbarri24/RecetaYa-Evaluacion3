@@ -18,7 +18,7 @@ public class ConfiguracionSeguridad {
 
         http.authorizeHttpRequests(autorizacion -> autorizacion
 
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/inventario/reservas/**").hasRole("FARMACEUTICO")
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/inventario/reservas", "/api/v1/inventario/reservas/**").hasRole("FARMACEUTICO")
                 .requestMatchers(
                         HttpMethod.POST,
                         "/interno/inventario/eventos"

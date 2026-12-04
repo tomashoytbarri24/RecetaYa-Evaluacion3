@@ -17,6 +17,19 @@ public class ControladorReservasFarmacia {
         this.servicio = servicio;
     }
 
+    @GetMapping
+    public java.util.List<Map<String, Object>> listar() {
+        return servicio.listarActivas().stream()
+                .map(reserva -> Map.<String, Object>of(
+                    "recetaId", reserva.recetaId(),
+                    "reservaId", reserva.id(),
+                    "sucursalId", reserva.sucursalId(),
+                    "estado", reserva.estado(),
+                    "medicamentos", reserva.medicamentos()
+                ))
+                .toList();
+    }
+
     @GetMapping("/{recetaId}")
     public Map<String, Object> consultar(@PathVariable UUID recetaId) {
         var reserva = servicio.consultar(recetaId);

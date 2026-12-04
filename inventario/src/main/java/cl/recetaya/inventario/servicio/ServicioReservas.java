@@ -51,6 +51,10 @@ public class ServicioReservas {
         return operaciones.consultar(recetaId);
     }
 
+    public java.util.List<RespuestaReserva> listarActivas() {
+        return operaciones.listarActivas();
+    }
+
     private RespuestaReserva repetirSiHayBloqueo(Supplier<RespuestaReserva> operacion) {
         for (int intento = 1; intento <= 3; intento++) {
             try {

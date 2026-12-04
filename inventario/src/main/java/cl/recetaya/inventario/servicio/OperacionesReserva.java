@@ -119,6 +119,14 @@ public class OperacionesReserva {
         return comprobarReintento(reserva, solicitud.sucursalId(), cantidades);
     }
 
+    @Transactional(readOnly = true)
+    public List<RespuestaReserva> listarActivas() {
+        return reservas.findByEstado(EstadoReserva.RESERVADA)
+                .stream()
+                .map(this::responder)
+                .toList();
+    }
+
     private ReservaExistencias bloquearReserva(UUID recetaId) {
         if (recetaId == null) throw rechazo(CodigoRechazoReserva.SOLICITUD_INVALIDA, "La receta es obligatoria.");
         return reservas.buscarPorRecetaParaActualizar(recetaId)
